@@ -8,7 +8,14 @@ echo "::group::Set image metadata"
 trap 'echo "::endgroup::"' EXIT
 
 # Set image identifiers, URLs, and branding constants.
-IMAGE_PRETTY_NAME="Bazzite"
+if [[ "${BUILD_LITE:-FALSE}" == "TRUE" ]]; then
+    if [[ -z "${IMAGE_NAME:-}" || "${IMAGE_NAME}" == "bazzite" ]]; then
+        IMAGE_NAME="fust-lite"
+    fi
+    IMAGE_PRETTY_NAME="${IMAGE_NAME}"
+else
+    IMAGE_PRETTY_NAME="Bazzite"
+fi
 IMAGE_LIKE="fedora"
 
 IMAGE_INFO="/usr/share/ublue-os/image-info.json"
@@ -40,6 +47,12 @@ EOF
 # can carry over to the new `os-release` file.
 # shellcheck disable=SC1091
 source /usr/lib/os-release
+
+if [[ "${BUILD_LITE:-FALSE}" == "TRUE" ]]; then
+    VARIANT="${VARIANT:-Lite}"
+else
+    VARIANT="${VARIANT:-}"
+fi
 
 # Rewrite os-release fields to reflect the Bazzite branding and identity.
 tee /usr/lib/os-release <<EOF

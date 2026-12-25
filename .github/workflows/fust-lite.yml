@@ -1,0 +1,63 @@
+name: Fust OS Lite
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  IMAGE_TAG: localhost/fust-lite:latest
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force || true
+          sudo apt-get clean
+          df -h /
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compile Fust OS tools
+        run: bash fust-os/scripts/build-fust-bazzite.sh --compile-only
+      - name: Stage non-free firmware
+        run: |
+          rm -rf fust-os/firmware
+          git clone --depth 1 https://github.com/ublue-os/bazzite-firmware-nonfree.git fust-os/firmware
+      - name: Verify Containerfile context sources
+        working-directory: fust-os
+        run: |
+          for dir in build_files system_files firmware steam_bootstrap fust-bin; do
+            test -d "$dir" || { echo "Missing Containerfile context dir: $dir" >&2; exit 1; }
+          done
+      - name: Build lite image
+        working-directory: fust-os
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          command -v podman >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends podman)
+          sudo --preserve-env=GITHUB_TOKEN podman build -f Containerfile -t "$IMAGE_TAG" \
+            --secret id=GITHUB_TOKEN,env=GITHUB_TOKEN \
+            --build-arg IMAGE_NAME=fust-lite \
+            --build-arg IMAGE_VENDOR="${GITHUB_REPOSITORY_OWNER}" \
+            --build-arg BASE_IMAGE_NAME=base \
+            --build-arg BUILD_LITE=TRUE \
+            --build-arg KERNEL_FLAVOR=ogc \
+            --build-arg BUILD_DECK=FALSE --build-arg BUILD_NVIDIA=FALSE --build-arg BUILD_DX=FALSE \
+            --build-arg SHA_HEAD_SHORT="${GITHUB_SHA::7}" \
+            --build-arg VERSION_TAG="44.lite" \
+            --build-arg VERSION_PRETTY="Fust OS Lite" \
+            .
+      - name: Check image
+        run: |
+          sudo podman run --rm "$IMAGE_TAG" bootc container lint
+          sudo podman run --rm "$IMAGE_TAG" rpm -q sddm openbox xorg-x11-server-Xorg xorg-x11-drv-libinput lxqt-session
+          for pkg in waydroid edk2-ovmf rocm-opencl; do
+            if sudo podman run --rm "$IMAGE_TAG" rpm -q "$pkg"; then
+              echo "Trimmed package still installed: $pkg" >&2
+              exit 1
+            fi
+          done
+          sudo podman run --rm "$IMAGE_TAG" bash -c 'cat /usr/lib/os-release && cat /usr/share/ublue-os/image-info.json && which fust ujust-picker fust-edit fust-just fust-cli'
+          sudo podman images "$IMAGE_TAG"

@@ -14,6 +14,8 @@ echo "==> Configuring desktop environment..."
 
 if [[ "${BASE_IMAGE_NAME}" == "kinoite" ]]; then
     /ctx/bazzite/desktop_env/configure-kde.sh
+elif [[ "${BASE_IMAGE_NAME}" == "base" ]]; then
+    /ctx/bazzite/desktop_env/configure-lxqt.sh
 else
     /ctx/bazzite/desktop_env/configure-gnome.sh
 fi

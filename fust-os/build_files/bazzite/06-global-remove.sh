@@ -34,6 +34,8 @@ if [[ "${BASE_IMAGE_NAME}" == "kinoite" ]]; then
     REMOVE_ALL=( "${REMOVE_KDE[@]}" "${REMOVE_GLOBAL[@]}" )
 elif [[ "${BASE_IMAGE_NAME}" == "silverblue" ]]; then
     REMOVE_ALL=( "${REMOVE_GNOME[@]}" "${REMOVE_GLOBAL[@]}" )
+else
+    REMOVE_ALL=( "${REMOVE_GLOBAL[@]}" )
 fi
 
 # -- Remove the packages --

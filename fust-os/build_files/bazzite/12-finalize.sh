@@ -16,9 +16,14 @@ chmod 1777 /var/tmp
 # -- Copy libdrm symlinks --
 # Preserve libdrm symlinks for compatibility.
 echo "==> Configuring libdrm symlinks..."
-cp --no-dereference --preserve=links /usr/lib/libdrm.so.2 /usr/lib/libdrm.so
-cp --no-dereference --preserve=links /usr/lib64/libdrm.so.2 /usr/lib64/libdrm.so
+if [[ -e /usr/lib/libdrm.so.2 ]]; then
+    cp --no-dereference --preserve=links /usr/lib/libdrm.so.2 /usr/lib/libdrm.so
+fi
+if [[ -e /usr/lib64/libdrm.so.2 ]]; then
+    cp --no-dereference --preserve=links /usr/lib64/libdrm.so.2 /usr/lib64/libdrm.so
+fi
 
+if [[ "${BUILD_LITE:-FALSE}" != "TRUE" ]]; then
 # -- Patch steam desktop entry --
 # Redirect steam.desktop to use bazzite-steam wrapper.
 echo "==> Patching steam desktop entry..."
@@ -39,22 +44,25 @@ cp "/usr/share/applications/steam.desktop" \
 sed -i \
     's@/usr/bin/bazzite-steam %U@/usr/bin/bazzite-steam -silent %U@g' \
     /etc/skel/.config/autostart/steam.desktop
+fi
 
 # -- Hide unnecessary desktop entries --
 echo "==> Hiding unnecessary desktop entries..."
-desktop-file-edit --set-key=Hidden --set-value=true \
-    /usr/share/applications/nvtop.desktop
-desktop-file-edit --set-key=Hidden --set-value=true \
-    /usr/share/applications/btop.desktop
-desktop-file-edit --set-key=Hidden --set-value=true \
-    /usr/share/applications/yad-icon-browser.desktop
+for desktop in nvtop btop yad-icon-browser; do
+    entry="/usr/share/applications/${desktop}.desktop"
+    if [[ -f "${entry}" ]]; then
+        desktop-file-edit --set-key=Hidden --set-value=true "${entry}"
+    fi
+done
 rm -f /usr/share/applications/com.microsoft.edit.desktop
 
 # -- Configure Bluetooth input --
 echo "==> Configuring Bluetooth input..."
-sed -i \
-    's/#UserspaceHID.*/UserspaceHID=true/' \
-    /etc/bluetooth/input.conf
+if [[ -f /etc/bluetooth/input.conf ]]; then
+    sed -i \
+        's/#UserspaceHID.*/UserspaceHID=true/' \
+        /etc/bluetooth/input.conf
+fi
 
 # -- Patch grub2-mkconfig --
 # Fix grub_probe path for chroot compatibility.
@@ -129,21 +137,23 @@ fi
 
 # -- Patch tuned profiles --
 echo "==> Patching tuned profiles..."
-sed -i \
-    's/power-saver=powersave$/power-saver=powersave-bazzite/' \
-    /etc/tuned/ppd.conf
+if [[ -f /etc/tuned/ppd.conf ]]; then
+    sed -i \
+        's/power-saver=powersave$/power-saver=powersave-bazzite/' \
+        /etc/tuned/ppd.conf
 
-sed -i \
-    's/balanced=balanced$/balanced=balanced-bazzite/' \
-    /etc/tuned/ppd.conf
+    sed -i \
+        's/balanced=balanced$/balanced=balanced-bazzite/' \
+        /etc/tuned/ppd.conf
 
-sed -i \
-    's/performance=throughput-performance$/performance=throughput-performance-bazzite/' \
-    /etc/tuned/ppd.conf
+    sed -i \
+        's/performance=throughput-performance$/performance=throughput-performance-bazzite/' \
+        /etc/tuned/ppd.conf
 
-sed -i \
-    's/balanced=balanced-battery$/balanced=balanced-battery-bazzite\npower-saver=powersave-battery-bazzite/' \
-    /etc/tuned/ppd.conf
+    sed -i \
+        's/balanced=balanced-battery$/balanced=balanced-battery-bazzite\npower-saver=powersave-battery-bazzite/' \
+        /etc/tuned/ppd.conf
+fi
 
 # -- Create pulseaudio stub --
 echo "==> Creating pulseaudio stub..."
@@ -173,14 +183,22 @@ systemctl enable ds-inhibit.service
 systemctl --global enable bazzite-user-setup.service
 systemctl --global enable podman.socket
 systemctl --global enable systemd-tmpfiles-setup.service
-systemctl disable waydroid-container.service
+if [[ -f /usr/lib/systemd/system/waydroid-container.service ]]; then
+    systemctl disable waydroid-container.service
+fi
 systemctl enable greenboot-healthcheck.service
 systemctl enable greenboot-set-rollback-trigger.service
 systemctl disable force-wol.service
 systemctl --global enable bazzite-dynamic-fixes.service
-systemctl --global enable ntfs-nag.service
-systemctl enable dmemcg-booster-system.service
-systemctl --global enable dmemcg-booster-user.service
+if [[ -f /usr/lib/systemd/user/ntfs-nag.service ]]; then
+    systemctl --global enable ntfs-nag.service
+fi
+if [[ -f /usr/lib/systemd/system/dmemcg-booster-system.service ]]; then
+    systemctl enable dmemcg-booster-system.service
+fi
+if [[ -f /usr/lib/systemd/user/dmemcg-booster-user.service ]]; then
+    systemctl --global enable dmemcg-booster-user.service
+fi
 systemctl enable cardwired.service
 systemctl enable bluetooth.service
 
